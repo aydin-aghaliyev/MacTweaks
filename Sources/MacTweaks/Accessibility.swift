@@ -13,6 +13,10 @@ enum Accessibility {
     }
 }
 
+private let axGetWindow: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError)? =
+    dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow") // RTLD_DEFAULT
+        .map { unsafeBitCast($0, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self) }
+
 extension AXUIElement {
     func value(of attribute: String) -> CFTypeRef? {
         var value: CFTypeRef?
@@ -33,6 +37,13 @@ extension AXUIElement {
               let extent = axValue(kAXSizeAttribute), AXValueGetValue(extent, .cgSize, &size)
         else { return nil }
         return CGRect(origin: origin, size: size)
+    }
+
+    /// The Window Server ID of a window element, via a private but long-stable HIServices function.
+    var windowID: CGWindowID? {
+        var id: CGWindowID = 0
+        guard let getWindow = axGetWindow, getWindow(self, &id) == .success, id != 0 else { return nil }
+        return id
     }
 
     func set(_ attribute: String, _ value: Bool) {

@@ -3,6 +3,9 @@ import AppKit
 struct DockWindow {
     let pid: pid_t
     let element: AXUIElement
+    let windowID: CGWindowID?
+    /// `nil` when the Space can't be determined.
+    let space: Space?
     let title: String
     let isMinimized: Bool
 }
@@ -56,6 +59,8 @@ final class WindowListPanel {
         panel.contentView = background
     }
 
+    var isVisible: Bool { panel.isVisible }
+
     func contains(_ screenPoint: NSPoint) -> Bool {
         panel.isVisible && panel.frame.contains(screenPoint)
     }
@@ -80,7 +85,8 @@ final class WindowListPanel {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.hide() } }
     }
 
-    /// `anchor` is the Dock item's frame in Accessibility coordinates.
+    /// `anchor` is the Dock item's frame in Accessibility coordinates. Windows come grouped by Space;
+    /// each group gets a heading when there is more than one.
     func show(title: String, windows: [DockWindow], anchor: CGRect) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
@@ -90,7 +96,11 @@ final class WindowListPanel {
         maxWidth.constant = max(CGFloat(min(max(Config.double("dock_window_list.max_width") ?? 360 * fontSize / 13, 100), 1200)),
                                 minWidth.constant)
         stack.addArrangedSubview(Row(title: title, fontSize: fontSize))
-        for window in windows {
+        let showsSpaces = Set(windows.map(\.space?.id)).count > 1
+        for (index, window) in windows.enumerated() {
+            if showsSpaces, index == 0 || windows[index - 1].space != window.space {
+                stack.addArrangedSubview(Row(section: window.space?.label ?? "Other", fontSize: fontSize))
+            }
             let row = Row(window: window, fontSize: fontSize)
             row.onClick = { [weak self] in self?.onSelect?(window) }
             row.onDrag = { [weak self] row, event in self?.drag(row, with: event) }
@@ -111,9 +121,10 @@ final class WindowListPanel {
     }
 
     /// Moves the dragged row into the slot under the pointer; rows share a height, so this doesn't oscillate.
+    /// A row stays within its Space's group: dragging can't move a window between Spaces.
     private func drag(_ row: Row, with event: NSEvent) {
         let y = stack.convert(event.locationInWindow, from: nil).y
-        let rows = windowRows
+        let rows = windowRows.filter { $0.dockWindow?.space == row.dockWindow?.space }
         guard let target = rows.firstIndex(where: { y >= $0.frame.minY && y < $0.frame.maxY }),
               let current = rows.firstIndex(of: row), target != current
         else { return }
@@ -161,9 +172,9 @@ private final class HoverEffectView: NSVisualEffectView {
 }
 
 private final class Row: NSView {
-    enum Style { case header, normal, dimmed }
+    enum Style { case header, section, normal, dimmed }
 
-    /// `nil` for the header row.
+    /// `nil` for the header and section rows.
     let dockWindow: DockWindow?
     var onClick: (() -> Void)?
     var onDrag: ((Row, NSEvent) -> Void)?
@@ -176,6 +187,10 @@ private final class Row: NSView {
 
     convenience init(title: String, fontSize: CGFloat) {
         self.init(title: title, style: .header, window: nil, font: .boldSystemFont(ofSize: max(fontSize - 2, 8)))
+    }
+
+    convenience init(section: String, fontSize: CGFloat) {
+        self.init(title: section, style: .section, window: nil, font: .systemFont(ofSize: max(fontSize - 2, 8), weight: .medium))
     }
 
     convenience init(window: DockWindow, fontSize: CGFloat) {

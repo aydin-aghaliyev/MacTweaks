@@ -4,7 +4,7 @@ A small menu bar app bundling the macOS tweaks I actually use. No dependencies b
 
 ## Modules
 
-- **Dock Window List**: hover a Dock icon to get a text list of that app's windows on the current Space (when it has more than one); click one to focus it.
+- **Dock Window List**: hover a Dock icon to get a text list of that app's windows on all desktops (when it has more than one), grouped by desktop when they're spread across several; click one to focus it, switching desktops if needed. Windows on other desktops are found through private macOS APIs; the first hover over an app may add them a moment after the list appears.
 - **Scroll Direction**: separate scroll direction for trackpads and mice (macOS only has one switch). Adapted from [Scroll Reverser](https://github.com/pilotmoon/scroll-reverser); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Monitor Brightness Control**: brightness sliders in the menu for the built-in display and external monitors (DDC/CI, Apple Silicon). Adapted from [MonitorControl](https://github.com/MonitorControl/MonitorControl).
 
